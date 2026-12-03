@@ -1,0 +1,81 @@
+name: adpulse
+
+x-app: &app
+  build: .
+  environment: &app-env
+    NODE_ENV: production
+    LOG_LEVEL: info
+    DATABASE_URL: postgres://adpulse:adpulse@postgres:5432/adpulse
+    REDIS_URL: redis://redis:6379
+    USE_MOCK_PLATFORMS: "true"
+    SYNC_CRON: "*/5 * * * *"
+    LLM_PROVIDER: ${LLM_PROVIDER:-claude}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+    migrate: { condition: service_completed_successfully }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: adpulse
+      POSTGRES_PASSWORD: adpulse
+      POSTGRES_DB: adpulse
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U adpulse"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 20
+
+  migrate:
+    build: .
+    command: ["sh", "-c", "node dist/database/migrate.js && node dist/database/seed.js"]
+    environment:
+      DATABASE_URL: postgres://adpulse:adpulse@postgres:5432/adpulse
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    ports: ["3000:3000"]
+
+  worker:
+    <<: *app
+    command: ["node", "dist/worker.js"]
+    environment:
+      <<: *app-env
+      WORKER_PORT: "3001"
+    ports: ["3001:3001"]
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["9090:9090"]
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3002:3000"]
+    depends_on: [prometheus]
+
+volumes:
+  pgdata:

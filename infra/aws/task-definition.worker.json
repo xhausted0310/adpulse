@@ -1,0 +1,42 @@
+{
+  "family": "adpulse-worker",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "512",
+  "memory": "1024",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/adpulse-ecs-execution",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/adpulse-ecs-task",
+  "containerDefinitions": [
+    {
+      "name": "adpulse-worker",
+      "image": "PLACEHOLDER",
+      "essential": true,
+      "command": ["node","dist/worker.js"],
+      "portMappings": [{ "containerPort": 3001, "protocol": "tcp" }],
+      "environment": [
+        { "name": "NODE_ENV", "value": "production" },
+        { "name": "WORKER_PORT", "value": "3001" },
+        { "name": "LLM_PROVIDER", "value": "claude" }
+      ],
+      "secrets": [
+        { "name": "DATABASE_URL", "valueFrom": "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/adpulse/DATABASE_URL" },
+        { "name": "REDIS_URL", "valueFrom": "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/adpulse/REDIS_URL" },
+        { "name": "ANTHROPIC_API_KEY", "valueFrom": "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/adpulse/ANTHROPIC_API_KEY" },
+        { "name": "FACEBOOK_ACCESS_TOKEN", "valueFrom": "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/adpulse/FACEBOOK_ACCESS_TOKEN" }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "wget -qO- http://localhost:3001/health || exit 1"],
+        "interval": 30,
+        "retries": 3
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/adpulse",
+          "awslogs-region": "REGION",
+          "awslogs-stream-prefix": "worker"
+        }
+      }
+    }
+  ]
+}

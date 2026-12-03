@@ -1,0 +1,53 @@
+{
+  "uid": "adpulse-overview",
+  "title": "AdPulse — Overview",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Jobs by outcome (rate/5m)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (queue, outcome) (rate(adpulse_jobs_total[5m]))", "legendFormat": "{{queue}} {{outcome}}" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Metric rows synced (per platform, rate/5m)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (platform) (rate(adpulse_metric_rows_synced_total[5m]))", "legendFormat": "{{platform}}" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "External API p95 latency",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, provider) (rate(adpulse_external_api_duration_seconds_bucket[5m])))", "legendFormat": "{{provider}}" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "External API responses by status",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (provider, status) (rate(adpulse_external_api_duration_seconds_count[5m]))", "legendFormat": "{{provider}} {{status}}" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP p95 latency by route",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [{ "expr": "histogram_quantile(0.95, sum by (le, route) (rate(adpulse_http_request_duration_seconds_bucket[5m])))", "legendFormat": "{{route}}" }]
+    },
+    {
+      "type": "stat",
+      "title": "LLM tokens (24h)",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (provider, direction) (increase(adpulse_llm_tokens_total[24h]))", "legendFormat": "{{provider}} {{direction}}" }]
+    }
+  ]
+}

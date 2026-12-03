@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: adpulse-api
+    static_configs:
+      - targets: ["api:3000"]
+  - job_name: adpulse-worker
+    static_configs:
+      - targets: ["worker:3001"]
