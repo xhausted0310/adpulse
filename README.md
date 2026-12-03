@@ -43,7 +43,7 @@ flowchart LR
 | **Observability** | pino JSON logs with request ids and secret redaction, Prometheus metrics (`/metrics`), a provisioned Grafana dashboard |
 | **Docker** | Multi-stage `Dockerfile`; `docker-compose.yml` runs Postgres, Redis, migrations, API, worker, Prometheus and Grafana |
 | **CI/CD + AWS** | `.github/workflows/ci.yml` (lint, format, typecheck, tests with coverage, build, Docker build). `deploy.yml` builds and pushes to ECR via OIDC, runs migrations as an ECS task, then deploys the API and worker ECS services |
-| **Jest** | 60 unit tests over retry/backoff, rate limiting, pagination, locks, idempotency, sync partial-failure paths, platform mappers, LLM output handling and prompt rendering |
+| **Jest** | 63 unit tests over retry/backoff, rate limiting, pagination, locks, idempotency, sync partial-failure paths, platform mappers, LLM output handling and prompt rendering |
 
 ## Quick start
 
@@ -57,9 +57,11 @@ By default every platform uses the built-in **mock ad network** (`USE_MOCK_PLATF
 | Service | URL |
 |---|---|
 | API | http://localhost:3000 |
-| Worker health/metrics | http://localhost:3001/health |
+| Worker health/metrics | http://localhost:3011/health |
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3002 (dashboard "AdPulse — Overview") |
+
+Host ports can be changed with `API_HOST_PORT`, `WORKER_HOST_PORT` and `GRAFANA_HOST_PORT`.
 
 Local development without Docker for the app itself:
 

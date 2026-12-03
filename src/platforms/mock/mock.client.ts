@@ -1,4 +1,5 @@
 import { RateLimitError, TransientError } from '../../common/errors/errors';
+import { RetryOptions, withRetry } from '../../common/http/retry';
 import type { Platform } from '../../database/schema';
 import type {
   AdPlatformClient,
@@ -43,6 +44,8 @@ export interface MockOptions {
   /** Probability (0..1) that any call fails with a 429 or 5xx — exercises retry logic. */
   failureRate?: number;
   random?: () => number;
+  /** Same request-level retry policy real clients get from HttpClient. */
+  retry?: Partial<RetryOptions>;
 }
 
 /**
@@ -54,6 +57,7 @@ export class MockAdPlatformClient implements AdPlatformClient {
   private readonly pageSize: number;
   private readonly failureRate: number;
   private readonly random: () => number;
+  private readonly retry: RetryOptions;
 
   constructor(
     readonly platform: Platform,
@@ -63,6 +67,7 @@ export class MockAdPlatformClient implements AdPlatformClient {
     this.pageSize = opts.pageSize ?? 5;
     this.failureRate = opts.failureRate ?? 0;
     this.random = opts.random ?? Math.random;
+    this.retry = { retries: 4, baseDelayMs: 50, maxDelayMs: 500, ...opts.retry };
   }
 
   private maybeFail(): void {
@@ -93,8 +98,10 @@ export class MockAdPlatformClient implements AdPlatformClient {
   }
 
   async listCampaigns(accountId: string, cursor?: string): Promise<Page<RawCampaign>> {
-    this.maybeFail();
-    return this.slice(this.campaignsFor(accountId), cursor);
+    return withRetry(async () => {
+      this.maybeFail();
+      return this.slice(this.campaignsFor(accountId), cursor);
+    }, this.retry);
   }
 
   async getDailyMetrics(
@@ -102,7 +109,7 @@ export class MockAdPlatformClient implements AdPlatformClient {
     range: DateRange,
     cursor?: string,
   ): Promise<Page<RawDailyMetric>> {
-    this.maybeFail();
+    await withRetry(async () => this.maybeFail(), this.retry);
     const rows: RawDailyMetric[] = [];
     for (const c of this.campaignsFor(accountId)) {
       for (const date of eachDay(range)) {
